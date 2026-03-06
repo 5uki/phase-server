@@ -23,13 +23,12 @@ export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {
     );
   }
 
-  // 检查 session 是否仍有效（支持主动撤销）
   const now = Math.floor(Date.now() / 1000);
   const session = await c.env.DB.prepare(
-    "SELECT id FROM sessions WHERE id = ? AND expires_at > ?",
+    "SELECT id, user_id, device_id FROM sessions WHERE id = ? AND expires_at > ?",
   )
     .bind(payload.sid, now)
-    .first<Pick<SessionRow, "id">>();
+    .first<Pick<SessionRow, "id" | "user_id" | "device_id">>();
 
   if (!session) {
     return c.json(
@@ -38,11 +37,13 @@ export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {
     );
   }
 
-  // 更新 last_used_at
-  await c.env.DB.prepare("UPDATE sessions SET last_used_at = ? WHERE id = ?")
-    .bind(now, payload.sid)
-    .run();
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE sessions SET last_used_at = ? WHERE id = ?").bind(now, payload.sid),
+    c.env.DB.prepare("UPDATE devices SET last_used_at = ? WHERE id = ?").bind(now, session.device_id),
+  ]);
 
   c.set("sessionId", payload.sid);
+  c.set("userId", session.user_id);
+  c.set("deviceId", session.device_id);
   await next();
 });
