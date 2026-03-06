@@ -11,7 +11,7 @@ export const instanceTokenMiddleware = createMiddleware<AppEnv>(async (c, next) 
   if (c.req.path === "/api/v1/setup-token") return next();
 
   const expected = c.get("instanceToken");
-  const provided = c.req.header("X-Instance-Token");
+  const provided = c.req.header("X-Phase-Instance-Token");
 
   if (!provided || provided !== expected) {
     return c.json(
